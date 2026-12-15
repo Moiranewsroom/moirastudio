@@ -4,7 +4,7 @@
   "allowedOrigins": [
     "http://localhost:*",
     "http://127.0.0.1:*",
-    "https://moiranews.github.io"
+    "https://moiranewsroom.github.io"
   ],
   "confirmTimeoutMs": 1000,
   "matchWindowMs": 500

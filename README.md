@@ -9,7 +9,7 @@ Moira:Studio is a newsroom and a studio director for small journalism teams:
   cameras, VTs, graphics and straps, with timings and a TAKE button.
 - **Moira:Bridge** (optional) — a small local helper that lets Director cut a Blackmagic ATEM switcher.
 
-**[Open the desk](https://moiranews.github.io/moirastudio/)** · **[Open Director](https://moiranews.github.io/moirastudio/director/director.html)** · You’ll need a newsroom code.
+**[Open the desk](https://moiranewsroom.github.io/moirastudio/)** · **[Open Director](https://moiranewsroom.github.io/moirastudio/director/director.html)** · You’ll need a newsroom code.
 
 ## Set up your own Studio
 
@@ -52,7 +52,7 @@ Moira:Desk is a shared editorial workspace for student newsrooms. It brings the 
 
 The running order drives the studio: Moira:Director plays it out through OBS.
 
-**[Open Moira:Desk](https://moiranews.github.io/moirastudio/)** · You’ll need a newsroom code from your tutor or editor.
+**[Open Moira:Desk](https://moiranewsroom.github.io/moirastudio/)** · You’ll need a newsroom code from your tutor or editor.
 
 ## Join your newsroom
 
@@ -96,7 +96,7 @@ Choose **Prompter** at the top of the desk to open your newsroom’s scripts as 
 
 The prompter follows the running order above **END OF PROGRAMME**, leaving out floated stories. Clip cues and production directions appear alongside the words to read; straps are hidden. Adjust the text size and scrolling speed, jump between stories, or use full screen and mirroring for autocue glass. Press **Space** to scroll or pause.
 
-On a phone, use the [mobile prompter](https://moiranews.github.io/moirastudio/prompt_mob.html). Enter your newsroom code directly; there is no need to open the desk first. It shows the whole bulletin above **END OF PROGRAMME**, excluding floated stories, with touch controls for scrolling speed and text size. Script changes wait until you pause. Touching the script pauses automatic scrolling so you can swipe to find your place.
+On a phone, use the [mobile prompter](https://moiranewsroom.github.io/moirastudio/prompt_mob.html). Enter your newsroom code directly; there is no need to open the desk first. It shows the whole bulletin above **END OF PROGRAMME**, excluding floated stories, with touch controls for scrolling speed and text size. Script changes wait until you pause. Touching the script pauses automatic scrolling so you can swipe to find your place.
 
 Landscape uses a compact status bar and controls to leave more room for the script. Tap **⛶ Full screen** to enter browser full screen where supported, with only Start/Pause and **Show controls** left on screen. Where full screen is unavailable, the page offers to hide its own controls. On iPhone, use Safari’s **Share → Add to Home Screen**, leave **Open as Web App** on if shown, then launch the new icon to read without Safari’s toolbar and tabs. You may need to enter the newsroom code again in that app. **Show controls** returns to the normal layout and pauses scrolling.
 
@@ -126,7 +126,7 @@ The page has three columns: the running order, the story you've selected, and it
 
 ## For tutors and executive producers
 
-[Open the tutor desk](https://moiranews.github.io/moirastudio/tutor.html) and sign in with your staff email and password. You’ll see only the newsrooms your administrator has assigned to you.
+[Open the tutor desk](https://moiranewsroom.github.io/moirastudio/tutor.html) and sign in with your staff email and password. You’ll see only the newsrooms your administrator has assigned to you.
 
 Each newsroom has a card showing its producer, how the conference is going (pitched, picked, spiked and undecided), the running order and its running time, editorial checks (OK, needs work, to check and not checked yet, in the same colours as the running order) and how much EP feedback it has. The page refreshes itself every 30 seconds; the line beside the title shows when it last updated, or in red if a refresh failed. Use **List** for one row per newsroom, which is handy when you have many groups. Type in **Find a newsroom** to filter by name.
 
