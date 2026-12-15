@@ -1,3 +1,3 @@
 node_modules/
 .DS_Store
-/director/bridge/config.json
+/addons/studio/bridge/config.json

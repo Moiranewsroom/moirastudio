@@ -1,4 +1,4 @@
-name: Deploy Moira:Studio (desk and director) to GitHub Pages
+name: Deploy Moira (core and add-ons) to GitHub Pages
 
 on:
   push:
@@ -41,10 +41,26 @@ jobs:
           cp prompt_mob.webmanifest _site/prompt_mob.webmanifest
           mkdir -p _site/director
           cp director/director.html _site/director/director.html
-          cp director/Moira_Director_scenes.json _site/director/Moira_Director_scenes.json
           mkdir -p _site/media
           cp media/prompter-icon-*.png _site/media/
           touch _site/.nojekyll
+      # Each add-on's addons/<name>/addon.json lists the files the site serves ("site"); they keep
+      # their repo paths, so a page's relative links work the same locally and on the site.
+      - name: Add the add-ons' site files
+        run: |
+          node -e '
+            const fs = require("fs"), path = require("path");
+            if (!fs.existsSync("addons")) process.exit(0);
+            for (const name of fs.readdirSync("addons")) {
+              const manifest = path.join("addons", name, "addon.json");
+              if (!fs.existsSync(manifest)) continue;
+              for (const f of JSON.parse(fs.readFileSync(manifest, "utf8")).site || []) {
+                const from = path.join("addons", name, f), to = path.join("_site", from);
+                fs.mkdirSync(path.dirname(to), { recursive: true });
+                fs.copyFileSync(from, to);
+                console.log(from);
+              }
+            }'
       - name: Configure Pages
         uses: actions/configure-pages@v6
       - name: Upload public files only

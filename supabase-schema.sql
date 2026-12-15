@@ -1,7 +1,7 @@
 -- Moira:Studio schema for Supabase (Postgres)
 --
 -- Moira:Desk's schema without Cuez: an editorial desk (conference, scripts,
--- running order) whose running order drives the studio through director/.
+-- running order) whose running order can drive a studio through the Studio add-on.
 --
 -- Run this in Studio's own Supabase project, never Moira:Desk's or
 -- Moira:Rundown's: the table names match, and the column sets don't.

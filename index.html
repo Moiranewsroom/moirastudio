@@ -1679,7 +1679,7 @@
             return w >= 60 && w <= 400 ? w : DEFAULT_WPM;
         }
 
-        // What a [bracketed] tag means. director/director.html (deskTag) reads the same
+        // What a [bracketed] tag means. The Studio add-on's Director (deskTag) reads the same
         // tags to build its shots: keep the two in step. FILE: is the clip's filename in
         // the studio's media folder.
         // Placeholders from the insert buttons, ignored if left untouched.
@@ -1713,7 +1713,7 @@
         // An OFF clip (the default in OOV and ULAY) plays under the words after it, up to
         // the next clip or [CAM n], so it adds only what its pictures run past that read.
         // An OFF clip then a SOT clip of the same file is one clip (OOV/SOT cut as one).
-        // director/director.html (storyDur) times stories by the same rule: keep them in step.
+        // The Studio add-on's Director (storyDur) times stories by the same rule: keep them in step.
         function scriptTiming(script, format = '') {
             const text = script || '';
             const fmt = (format || '').trim().toUpperCase();

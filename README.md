@@ -9,7 +9,7 @@ Moira:Studio is a newsroom and a studio director for small journalism teams:
   cameras, VTs, graphics and straps, with timings and a TAKE button.
 - **Moira:Bridge** (optional) — a small local helper that lets Director cut a Blackmagic ATEM switcher.
 
-**[Open the desk](https://moiranewsroom.github.io/moirastudio/)** · **[Open Director](https://moiranewsroom.github.io/moirastudio/director/director.html)** · You’ll need a newsroom code.
+**[Open the desk](https://moiranewsroom.github.io/moirastudio/)** · **[Open Director](https://moiranewsroom.github.io/moirastudio/addons/studio/director.html)** · You’ll need a newsroom code.
 
 ## Set up your own Studio
 
@@ -30,7 +30,7 @@ Optional: the `link-preview` Edge Function (in `supabase/functions/`) fills in h
 On the studio machine:
 
 1. **OBS:** Tools → WebSocket Server Settings → enable it and set a password.
-2. **Import the scenes:** Scene Collection → Import → `director/Moira_Director_scenes.json` (download it from your site or this repository), then switch to it.
+2. **Import the scenes:** Scene Collection → Import → `addons/studio/Moira_Director_scenes.json` (download it from your site or this repository), then switch to it.
    Put each camera or capture device in `CAM_1`, `CAM_2`, `CAM_3`, **below** `MOIRA_L3` (the strap).
 3. **Sound:** add the presenter's mic under Settings → Audio as a global device, **not** inside a scene, or it goes silent during every VT.
 4. **Media:** keep VTs and graphics in one folder on that machine, named as the desk's clip tags say (`FILE: 0423-FLOODS.mp4`).
@@ -40,7 +40,7 @@ On the studio machine:
 
 Space or F12 is TAKE. The running order updates from the desk as the team works.
 
-**ATEM (optional):** install [Node.js](https://nodejs.org), then in `director/`: `npm install`, copy `bridge/config.example.json` to `bridge/config.json`, set `atemIp` and add your site's address to `allowedOrigins`, and run `npm run bridge`. In Director, cog → ATEM.
+**ATEM (optional):** install [Node.js](https://nodejs.org), then in `addons/studio/`: `npm install`, copy `bridge/config.example.json` to `bridge/config.json`, set `atemIp` and add your site's address to `allowedOrigins`, and run `npm run bridge`. In Director, cog → ATEM.
 
 ---
 

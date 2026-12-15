@@ -1,0 +1,22 @@
+{
+  "name": "Moira:Studio",
+  "about": "Director plays the running order out through OBS; Bridge (optional) cuts a Blackmagic ATEM.",
+  "publish": [
+    "director.html",
+    "Moira_Director_scenes.json",
+    "media/*.mp4",
+    "media/*.png",
+    "bridge/bridge.mjs",
+    "bridge/switcher.mjs",
+    "bridge/config.example.json",
+    "package.json",
+    "package-lock.json"
+  ],
+  "site": [
+    "director.html",
+    "Moira_Director_scenes.json"
+  ],
+  "ignore": [
+    "bridge/config.json"
+  ]
+}

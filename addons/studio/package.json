@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "serve": "cd .. && python3 -m http.server 8080",
+    "serve": "cd ../.. && python3 -m http.server 8080",
     "bridge": "node bridge/bridge.mjs"
   },
   "devDependencies": {
