@@ -2,6 +2,7 @@
 <html lang="en-GB">
 <head>
     <script src="config.js"></script>
+    <script src="moira-grammar.js"></script>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow">
@@ -104,30 +105,8 @@ const LS = { bulletin: 'moiradesk_bulletin_id', local: (id) => `moiradesk_local_
 const lsGet = (k) => { try { return localStorage.getItem(k); } catch { return null; } };
 const lsSet = (k, v) => { try { localStorage.setItem(k, v); } catch {} };
 
-// ── Script tags: keep in step with parseTag in index.html and the function ──
-const TAG_RE = /\[([^\]\n]+)\]/g;
-const PLACEHOLDERS = new Set(['clip title', 'last words', 'name', 'job title', 'direction']);
-const realValue = (v) => (PLACEHOLDERS.has(v.trim().toLowerCase()) ? '' : v.trim());
-function parseTag(inner) {
-  const t = inner.trim();
-  let m = t.match(/^CLIP\b(?::(\d+):(\d{2}))?\s*([\s\S]*)$/i);
-  if (m) {
-    let title = '', sound = null, lastWords = null;
-    for (const part of m[3].split('|').map(x => x.trim()).filter(Boolean)) {
-      if (/^(SOT|OFF)$/i.test(part)) sound = part.toUpperCase();
-      else if (/^LW\b/i.test(part)) lastWords = realValue(part.replace(/^LW\b\s*:?\s*/i, '')) || null;
-      else if (!title) title = realValue(part);
-    }
-    const seconds = m[1] !== undefined ? parseInt(m[1], 10) * 60 + parseInt(m[2], 10) : 0;
-    return { kind: 'clip', title, duration: m[1] !== undefined ? `${parseInt(m[1], 10)}:${m[2]}` : '', seconds, sound, lastWords };
-  }
-  m = t.match(/^STRAP\b\s*:?\s*([\s\S]*)$/i);
-  if (m) {
-    const [name = '', ...rest] = m[1].split('|').map(x => realValue(x));
-    return { kind: 'strap', name, role: rest.filter(Boolean).join(' | ') };
-  }
-  return { kind: 'instructions', text: realValue(t) };
-}
+// ── Script tags: moira-grammar.js, shared with the desk and Director ─────
+const { TAG_RE, parseTag } = window.MoiraGrammar;
 // ─────────────────────────────────────────────────────────────────────────
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#039;' }[c]));
@@ -150,7 +129,7 @@ function scriptHtml(script) {
     if (tag.kind === 'clip') {
       const bits = ['Clip', tag.duration, tag.title, tag.sound].filter(Boolean).map(esc).join(' · ');
       out += `<span class="pill clip">▶ ${bits}${tag.lastWords ? `<span class="lw">LW: ${esc(tag.lastWords)}</span>` : ''}</span>`;
-    } else if (tag.kind === 'instructions' && tag.text) {
+    } else if ((tag.kind === 'direction' || tag.kind === 'cam') && tag.text) {
       out += `<span class="pill cue">${esc(tag.text)}</span>`;
     }
     // straps and empty placeholders: nothing

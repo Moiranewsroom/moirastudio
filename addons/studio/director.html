@@ -261,10 +261,12 @@
     .drawer { padding:0 10px 12px; }
   }
 </style>
-<!-- Studio feed: config.js (project URL + publishable key) and supabase-js, used only by the
-     feed section. Async, so a slow or absent CDN never stops the director loading; without
-     them the text box and OBS still work. -->
+<!-- Studio feed: config.js (project URL + publishable key), core's script grammar
+     (moira-grammar.js, shared with the desk and prompters) and supabase-js, used only by the
+     feed section. supabase-js is async, so a slow or absent CDN never stops the director
+     loading; without any of them the text box and OBS still work. -->
 <script src="../../config.js"></script>
+<script src="../../moira-grammar.js"></script>
 <script async src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"
         integrity="sha384-0w2KAL2YHP6wKOkUDzkCDGgVvfmHnj02DHeQ6XcHOgTfFsGyonKOpShMH1x6nk9o" crossorigin="anonymous" onload="window.dispatchEvent(new Event('moira-supabase-ready'))"></script>
 </head>
@@ -2090,8 +2092,9 @@ OBS.on('event', d => { if ($('logEvents').checked) log(`• ${d.eventType} ${sho
    Studio feed — the newsroom's running order from Supabase, read-only.
    See docs/director-feed-design.md (local) for the decisions behind it.
 
-   Desk story → director shots. Keep the tag rules in step with parseTag in
-   ../../index.html:
+   Desk story → director shots. The tags are read by core's moira-grammar.js
+   (window.MoiraGrammar), the same code as the desk and prompters; this section
+   turns them into shots:
      words outside [tags]          presenter read time, on the current camera
      [CAM 2] / [CAM2]              switch camera (scene CAM_2) from here on
      [STRAP: Name | Job]           manual strap (G) on the shot it follows
@@ -2106,36 +2109,25 @@ OBS.on('event', d => { if ($('logEvents').checked) log(`• ${d.eventType} ${sho
    them; the operator takes the next one's update with its Update button. If the
    feed drops, the director keeps playing its own copy.
    ========================================================================= */
-const DESK_TAG_RE = /\[([^\]\n]+)\]/g;
-const DESK_CLIP_FORMATS = new Set(['WRAP', 'CLIP', 'OOV', 'ULAY', 'OOV/CLIP', 'ULAY/CLIP', 'PKG', 'VT']);
-const DESK_OFF_FORMATS = new Set(['OOV', 'ULAY']);   // OFF_FORMATS on the desk: clips default to OFF
-const DESK_DEFAULT_WPM = 120;            // the desk's default read speed
+// Only the feed needs the grammar, so a missing moira-grammar.js fails the feed, not the page.
+const grammar = () => {
+  if (!window.MoiraGrammar) throw new Error('moira-grammar.js did not load: the newsroom feed needs it.');
+  return window.MoiraGrammar;
+};
 const OUT_WORDS = 10;
 const oneLine = t => String(t ?? '').replace(/\s+/g, ' ').trim();
 const outWords = line => { const w = oneLine(line).split(' ').filter(Boolean); return (w.length > OUT_WORDS ? '…' : '') + w.slice(-OUT_WORDS).join(' '); };
 
 function deskTag(inner) {
-  const t = inner.trim();
-  let m = /^CLIP\b(?::(\d+):(\d{2}))?\s*([\s\S]*)$/i.exec(t);
-  if (m) {
-    let file = '', lw = '', sound = '';
-    for (const part of m[3].split('|').map(oneLine).filter(Boolean)) {
-      if (/^(SOT|OFF)$/i.test(part)) sound = part.toUpperCase();   // the last one wins, as on the desk
-      else if (/^FILE\b/i.test(part)) file = part.replace(/^FILE\b\s*:?\s*/i, '');
-      else if (/^LW\b/i.test(part)) lw = part.replace(/^LW\b\s*:?\s*/i, '');
-    }
-    if (/^last words$/i.test(lw)) lw = '';            // the + Clip placeholder, never filled in
-    const secs = m[1] != null ? +m[1] * 60 + +m[2] : 0;
-    const dur = secs > 0 ? `${+m[1]}:${m[2]}` : '';
-    return { kind: 'clip', file, lw, dur, secs, sound };
+  const t = grammar().parseTag(inner);
+  if (t.kind === 'clip') {
+    return { kind: 'clip', file: t.file || '', lw: t.lastWords || '', dur: t.seconds > 0 ? t.duration : '', secs: t.seconds, sound: t.sound || '' };
   }
-  m = /^STRAP\b\s*:?\s*([\s\S]*)$/i.exec(t);
-  if (m) {
-    const parts = m[1].split('|').map(oneLine).filter(p => p && !/^(name|job title)$/i.test(p));
-    return parts.length ? { kind: 'strap', text: parts.join(' | ') } : { kind: 'none' };
+  if (t.kind === 'strap') {
+    const text = [t.name, t.role].filter(Boolean).join(' | ');   // placeholders already dropped
+    return text ? { kind: 'strap', text } : { kind: 'none' };
   }
-  m = /^CAM\s*(\d{1,2})$/i.exec(t);                   // strict: [Camera two please] stays a direction
-  if (m) return { kind: 'cam', scene: 'CAM_' + m[1] };
+  if (t.kind === 'cam') return { kind: 'cam', scene: 'CAM_' + t.camera };
   return { kind: 'direction' };
 }
 
@@ -2146,7 +2138,8 @@ function deskTag(inner) {
    Words after an OFF clip, up to the next clip or [CAM n], are read over its pictures: they
    belong to the VT (its read time and out words) and make no camera shot. An OFF clip followed
    by a SOT clip of the same file is one VT whose sound comes up at the OFF clip's length. */
-function deskWalk(s, wpm = DESK_DEFAULT_WPM) {
+function deskWalk(s, wpm = grammar().DEFAULT_WPM) {
+  const G = grammar();
   const shots = [], blocks = [], warns = [];
   const format = oneLine(s.format).toUpperCase();
   let cam = 'CAM_1', cur = null, spoke = false, words = 0, clips = 0;
@@ -2171,7 +2164,7 @@ function deskWalk(s, wpm = DESK_DEFAULT_WPM) {
   };
   const script = String(s.script || '');
   let last = 0;
-  for (const m of script.matchAll(DESK_TAG_RE)) {
+  for (const m of script.matchAll(G.TAG_RE)) {
     said(script.slice(last, m.index));
     last = m.index + m[0].length;
     const t = deskTag(m[1]);
@@ -2187,7 +2180,7 @@ function deskWalk(s, wpm = DESK_DEFAULT_WPM) {
       blocks.push({ kind: 'strap', text: t.text, shot: shots.length - 1 });
     } else if (t.kind === 'clip') {
       clips++;
-      const sound = t.sound || (DESK_OFF_FORMATS.has(format) ? 'OFF' : 'SOT');
+      const sound = t.sound || (G.OFF_FORMATS.has(format) ? 'OFF' : 'SOT');
       if (sound === 'SOT' && reading() && cur.arg && t.file === cur.arg) {
         // OOV/SOT cut as one file: the sound comes up where the OFF part ends
         cur.sotUp = cur.offSecs || secsOf(cur.readWords);
@@ -2204,7 +2197,7 @@ function deskWalk(s, wpm = DESK_DEFAULT_WPM) {
     }
   }
   said(script.slice(last));
-  if (!clips && DESK_CLIP_FORMATS.has(format)) {
+  if (!clips && G.CLIP_FORMATS.has(format)) {
     // Andy, 2026-11-23: don't guess where the pictures start; flag it.
     shots.push({ type: 'vt', arg: '', straps: [], out: '', sound: 'sot', readWords: 0 });
     blocks.push({ kind: 'clip', file: '', lw: '', dur: '', shot: shots.length - 1, implied: true });
@@ -2236,7 +2229,7 @@ function deskStoryLines(s, wpm) {
 function deskToRO(b, rows) {
   if (b.kind === 'social') return { error: 'This is a social newsroom: its running order is a social bulletin, not a studio show.' };
   const byId = new Map((rows || []).map(r => [r.id, r]));
-  const wpm = b.read_speed >= 60 && b.read_speed <= 400 ? b.read_speed : DESK_DEFAULT_WPM;
+  const wpm = b.read_speed >= 60 && b.read_speed <= 400 ? b.read_speed : grammar().DEFAULT_WPM;
   const lines = [`title ${oneLine(b.name || b.id)}`], ids = [], sigs = [], metas = [];
   for (const id of b.order_ids || []) {
     if (id === 'marker-line') break;

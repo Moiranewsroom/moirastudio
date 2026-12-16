@@ -36,6 +36,7 @@ jobs:
           cp admin.html _site/admin.html
           cp tutor.html _site/tutor.html
           cp desk-shared.js _site/desk-shared.js
+          cp moira-grammar.js _site/moira-grammar.js
           cp prompt.html _site/prompt.html
           cp prompt_mob.html _site/prompt_mob.html
           cp prompt_mob.webmanifest _site/prompt_mob.webmanifest

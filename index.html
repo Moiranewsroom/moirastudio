@@ -2,6 +2,7 @@
 <html lang="en-GB">
 <head>
     <script src="config.js"></script>
+    <script src="moira-grammar.js"></script>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Moira:Desk</title>
@@ -140,15 +141,9 @@
 
         const DEFAULT_FORMATS = ["READ", "WRAP", "CLIP", "OOV", "ULAY", "OOV/CLIP", "ULAY/CLIP", "OVO", "LIVE"];
         const STALE_LOCK_MS = 1000 * 45;   // heartbeat refreshes every 20s while the editor is open
-        const DEFAULT_WPM = 120;           // read speed for the estimate; the newsroom's own setting wins
-
-        // Script tags -> blocks.
-        //   [CLIP:1:20 Title | SOT | LW: last words]   clip (all parts optional)
-        //   [STRAP: Name | Job title]                  lower third
-        //   [any other direction]                      instructions (not read out)
-        const TAG_RE = /\[([^\]\n]+)\]/g;
-        const CLIP_FORMATS = new Set(["WRAP", "CLIP", "OOV", "ULAY", "OOV/CLIP", "ULAY/CLIP", "PKG", "VT"]);
-        const OFF_FORMATS = new Set(["OOV", "ULAY"]);   // clips default to OFF here, SOT elsewhere
+        // Script tags, read time and the estimate: moira-grammar.js, shared with the prompters
+        // and Director. DEFAULT_WPM is the read speed when the newsroom hasn't set its own.
+        const { TAG_RE, CLIP_FORMATS, OFF_FORMATS, DEFAULT_WPM, parseTag } = window.MoiraGrammar;
 
         // localStorage keys are prefixed so Moira:Desk and Moira:Rundown can share
         // an origin (e.g. the same GitHub Pages site) without clobbering each other.
@@ -1679,81 +1674,10 @@
             return w >= 60 && w <= 400 ? w : DEFAULT_WPM;
         }
 
-        // What a [bracketed] tag means. The Studio add-on's Director (deskTag) reads the same
-        // tags to build its shots: keep the two in step. FILE: is the clip's filename in
-        // the studio's media folder.
-        // Placeholders from the insert buttons, ignored if left untouched.
-        const PLACEHOLDERS = new Set(['clip title', 'last words', 'name', 'job title', 'direction']);
-        const realValue = (v) => (PLACEHOLDERS.has(v.trim().toLowerCase()) ? '' : v.trim());
-
-        function parseTag(inner) {
-            const t = inner.trim();
-            let m = t.match(/^CLIP\b(?::(\d+):(\d{2}))?\s*([\s\S]*)$/i);
-            if (m) {
-                let title = '', sound = null, lastWords = null, file = null;
-                for (const part of m[3].split('|').map(x => x.trim()).filter(Boolean)) {
-                    if (/^(SOT|OFF)$/i.test(part)) sound = part.toUpperCase();
-                    else if (/^FILE\b/i.test(part)) file = part.replace(/^FILE\b\s*:?\s*/i, '').trim() || null;
-                    else if (/^LW\b/i.test(part)) lastWords = realValue(part.replace(/^LW\b\s*:?\s*/i, '')) || null;
-                    else if (!title) title = realValue(part);
-                }
-                const seconds = m[1] !== undefined ? parseInt(m[1], 10) * 60 + parseInt(m[2], 10) : 0;
-                return { kind: 'clip', title, duration: m[1] !== undefined ? `${parseInt(m[1], 10)}:${m[2]}` : '', seconds, sound, lastWords, file };
-            }
-            m = t.match(/^STRAP\b\s*:?\s*([\s\S]*)$/i);
-            if (m) {
-                const [name = '', ...rest] = m[1].split('|').map(x => realValue(x));
-                return { kind: 'strap', name, role: rest.filter(Boolean).join(' | ') };
-            }
-            return { kind: 'instructions', text: realValue(t) };
-        }
-
-        // Script analysis: words read aloud ([bracketed] tags stripped), read time,
-        // and clip time from [CLIP...] tags. A SOT clip adds its length to the read.
-        // An OFF clip (the default in OOV and ULAY) plays under the words after it, up to
-        // the next clip or [CAM n], so it adds only what its pictures run past that read.
-        // An OFF clip then a SOT clip of the same file is one clip (OOV/SOT cut as one).
-        // The Studio add-on's Director (storyDur) times stories by the same rule: keep them in step.
-        function scriptTiming(script, format = '') {
-            const text = script || '';
-            const fmt = (format || '').trim().toUpperCase();
-            const count = (t) => t.replace(/\[[^\]]*\]/g, '').split(/\s+/).filter(Boolean).length;
-            const secsOf = (w) => Math.round(w * 60 / readWpm());
-            const words = count(text);
-            const readSeconds = secsOf(words);
-            let clips = 0, clipSeconds = 0, addSeconds = 0, offReadSeconds = 0;
-            let off = null;                       // the OFF clip being read over: { seconds, words, file }
-            const closeOff = () => {
-                if (!off) return;
-                const r = secsOf(off.words);
-                offReadSeconds += r;
-                addSeconds += Math.max(0, off.seconds - r);
-                off = null;
-            };
-            let last = 0;
-            for (const m of text.matchAll(TAG_RE)) {
-                if (off) off.words += count(text.slice(last, m.index));
-                last = m.index + m[0].length;
-                const tag = parseTag(m[1]);
-                if (tag.kind === 'clip') {
-                    clips++; clipSeconds += tag.seconds;
-                    const sound = tag.sound || (OFF_FORMATS.has(fmt) ? 'OFF' : 'SOT');
-                    if (sound === 'SOT' && off && off.file && tag.file === off.file) {
-                        // one file: the sound comes up where the OFF part ends (or the read, if untimed)
-                        off.seconds = (off.seconds || secsOf(off.words)) + tag.seconds;
-                        closeOff();
-                    } else {
-                        closeOff();
-                        if (sound === 'OFF') off = { seconds: tag.seconds, words: 0, file: tag.file };
-                        else addSeconds += tag.seconds;
-                    }
-                } else if (tag.kind === 'instructions' && /^CAM\s*\d{1,2}$/i.test(tag.text)) closeOff();
-            }
-            if (off) off.words += count(text.slice(last));
-            closeOff();
-            const formatClip = !clips && CLIP_FORMATS.has(fmt);
-            return { words, readSeconds, clips, clipSeconds, offReadSeconds, formatClip, estSeconds: readSeconds + addSeconds };
-        }
+        // Words read, read time and the estimate at this newsroom's read speed
+        // (MoiraGrammar.scriptTiming). `unclosed` counts brackets that never close on their
+        // line: their text is read like any other, and the editor warns.
+        const scriptTiming = (script, format = '') => window.MoiraGrammar.scriptTiming(script, format, readWpm());
 
         function scriptStatsLabel(script, format) {
             const t = scriptTiming(script, format);
@@ -1761,6 +1685,10 @@
             if (t.clips) label += ` + ${formatDuration(t.clipSeconds)} in ${t.clips} clip${t.clips === 1 ? '' : 's'}`;
             if (t.offReadSeconds) label += `, ${formatDuration(t.offReadSeconds)} of the read over pictures`;
             return label + ` · est. ${formatDuration(t.estSeconds)}`;
+        }
+        function scriptWarningLabel(script) {
+            const n = window.MoiraGrammar.unclosedBrackets(script);
+            return n ? `⚠ ${n === 1 ? 'A [ isn’t' : `${n} [ aren’t`} closed on the same line, so the words after it are read out. Close the tag or remove the [.` : '';
         }
 
         // The blocks this script breaks into, in order: what's read, clips, straps
@@ -1775,10 +1703,11 @@
                 buf += text.slice(last, m.index);
                 last = m.index + m[0].length;
                 const tag = parseTag(m[1]);
-                if ((tag.kind === 'strap' && !tag.name) || (tag.kind === 'instructions' && !tag.text)) continue; // empty placeholder: dropped
+                const direction = tag.kind === 'direction' || tag.kind === 'cam';   // [CAM n] shows as a direction
+                if ((tag.kind === 'strap' && !tag.name) || (direction && !tag.text)) continue; // empty placeholder: dropped
                 flush();
-                if (tag.kind === 'instructions' && blocks[blocks.length - 1]?.kind === 'instructions') blocks[blocks.length - 1].lines.push(tag.text);
-                else if (tag.kind === 'instructions') blocks.push({ kind: 'instructions', lines: [tag.text] });
+                if (direction && blocks[blocks.length - 1]?.kind === 'instructions') blocks[blocks.length - 1].lines.push(tag.text);
+                else if (direction) blocks.push({ kind: 'instructions', lines: [tag.text] });
                 else blocks.push(tag);
             }
             buf += text.slice(last);
@@ -1865,6 +1794,8 @@
             const format = fmt ? fmt.value : '';
             const st = document.getElementById('edit-script-stats');
             if (st) st.textContent = scriptStatsLabel(ta.value, format);
+            const sw = document.getElementById('edit-script-warn');
+            if (sw) { sw.textContent = scriptWarningLabel(ta.value); sw.hidden = !sw.textContent; }
             const cz = document.getElementById('edit-block-preview');
             if (cz) cz.innerHTML = blockChipsHtml(ta.value, format, slug ? slug.value : '');
         };
@@ -3323,6 +3254,7 @@
                             <div class="flex items-center justify-between mt-1.5 gap-3 flex-wrap">
                                 <div class="flex flex-col">
                                     <span id="edit-script-stats" class="text-xs font-mono text-slate-400">${escapeHTML(scriptStatsLabel(story.script, story.format))}</span>
+                                    <span id="edit-script-warn" class="text-xs font-semibold text-amber-700" ${scriptWarningLabel(story.script) ? '' : 'hidden'}>${escapeHTML(scriptWarningLabel(story.script))}</span>
                                     <div id="edit-block-preview" class="block-chips">${blockChipsHtml(story.script, story.format, story.slug)}</div>
                                 </div>
                                 <button type="button" data-action="use-estimate" ${dis} class="text-xs font-bold text-blue-600 hover:text-blue-800 disabled:text-slate-300 px-2 py-0.5 rounded hover:bg-blue-50 transition-colors" title="Copy the estimate into Duration (saves when you click Save)">Use estimate</button>
